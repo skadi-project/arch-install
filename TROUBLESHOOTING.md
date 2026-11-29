@@ -51,4 +51,35 @@ bind=CTRL,Print,spawn_shell,grim -g "$(slurp)" ~/Pictures/Screenshots/$(date +%F
 
 ![](docs/images/mandara_troubleshooting_screenshot.png)
 
+## 2 Отсутствие окна выбора для демонстрации экрана/записи видео через OBS
 
+Установить графический оверлей wlr-chooser:
+
+```bash
+paru -S wlr-utils-bin 
+```
+
+Создать и записать в файл по пути `~/.config/xdg-desktop-portal/portals.conf`:
+
+```ini
+[preferred]
+default=gtk
+org.freedesktop.impl.portal.ScreenCast=wlr
+org.freedesktop.impl.portal.Screenshot=wlr
+```
+
+Создать и записать в файл по пути `~/.config/xdg-desktop-portal-wlr/config`:
+
+```ini
+[screencast]
+chooser_type=simple
+chooser_cmd=wlr-chooser
+```
+
+После правки перезагрузить:
+
+```bash
+systemctl --user restart xdg-desktop-portal-wlr xdg-desktop-portal
+```
+
+Теперь должен появляться оверлей выбора окон и мониторов.
