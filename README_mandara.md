@@ -34,8 +34,12 @@ sudo reboot
 
 - Скрипт устанавливает mandara shell с compositor `mango`. Hyprland, Caelestia, greetd и ReGreet скрипт не устанавливает.
 - Пакеты устанавливаются с `--noconfirm`, а сборка `paru` и части AUR-пакетов может занять много времени.
-- Репозиторий `multilib` скрипт включает автоматически.
+- Репозиторий `multilib` скрипт включает автоматически, предварительно сделав резервную копию `/etc/pacman.conf`.
 - Скрипт устанавливает `unzip` и `libayatana-indicator`, последний нужен для `karing-bin`.
+- Перед началом скрипт проверяет, что нужные конфиги из `mandara/` лежат рядом с ним, поэтому запускайте его из каталога склонированного репозитория.
+- Сбой отдельного AUR-пакета не прерывает установку: скрипт повторяет попытку по одному пакету и в конце выводит список не установившихся. Имена можно проверить командой `paru -Si <пакет>`.
+- Перед установкой приложений скрипт подключает репозиторий ArtCraft и выполняет `pacman -Syu` (см. раздел 10.3.1).
+- Во время работы скрипт в фоне продлевает `sudo`-тикет, чтобы долгие AUR-сборки не останавливались на запросе пароля.
 
 Обновить репозиторий позже: `git pull`.
 
@@ -62,11 +66,21 @@ GPU_MODE=skip ./install_mandara.sh
 
 Для запуска без терминала задайте производителя явно, используйте `skip` или `all`, если обнаруживается хотя бы один поддерживаемый GPU. Если `auto` потребует меню, установщик завершится с ошибкой.
 
-Для NVIDIA скрипт выбирает `nvidia-open-dkms` или `nvidia-dkms` по тексту `lspci`. Совместимость модели и наличие пакета нужно проверить. Заголовки выбираются по `uname -r` с возможностью переопределения через `KERNEL_HEADERS`. Проверьте поддержку модели открытыми модулями NVIDIA. Для неподдерживаемой карты выберите `skip` и настройте подходящий драйвер вручную. Для другого ядра нужны соответствующие заголовки.
+Для NVIDIA ветка драйвера определяется по кодовому имени чипа в выводе `lspci`. Начиная с драйвера 590 Arch больше не поддерживает Pascal и старше, а пакеты `nvidia` и `nvidia-dkms` заменены на `nvidia-open` и `nvidia-open-dkms`:
+
+| Поколение GPU                                          | Что делает скрипт                                                                                                                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Turing (RTX 20xx, GTX 16xx) и новее                    | Ставит `nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, `nvidia-settings`, `libva-nvidia-driver`.                                                                     |
+| Maxwell, Pascal, Volta (GTX 9xx/10xx, Titan V и др.)   | Ставит из AUR `nvidia-580xx-dkms`, `nvidia-580xx-utils`, `lib32-nvidia-580xx-utils`, `nvidia-580xx-settings` (после установки `paru`) и `libva-nvidia-driver` из репозитория. |
+| Kepler, Fermi и старше                                 | Драйвер не ставится, выводится предупреждение (нужен `nvidia-470xx-dkms` из AUR).                                                                                              |
+
+Определение по тексту `lspci` эвристическое. Если оно ошиблось, задайте ветку вручную: `NVIDIA_BRANCH=open` или `NVIDIA_BRANCH=legacy580`. Заголовки ядра берутся из `/usr/lib/modules/$(uname -r)/pkgbase`, поэтому подходят `linux`, `linux-lts`, `linux-zen`, `linux-hardened`, `linux-cachyos` и другие; при необходимости их можно переопределить через `KERNEL_HEADERS`. Для сборки DKMS нужны заголовки именно запущенного ядра.
+
+Для AMD пакеты `libva-mesa-driver` и `mesa-vdpau` скрипт добавляет только если они есть в репозиториях: в новых версиях Mesa VDPAU убран, а VA-API-драйвер входит в `mesa`.
 
 После перезагрузки выполните `vulkaninfo --summary` в графической сессии. Для NVIDIA дополнительно выполните `nvidia-smi`.
 
-Для справки используйте `--help`. Режим `--dry-run` не является полностью безопасным предпросмотром: он не выполняет часть вызовов `pacman` и `systemctl`, но всё ещё может запросить `sudo`, изменить `multilib`, запускать внешний установщик Mandara, `rustup`, `makepkg` и `paru`. Не используйте его на системе, которую нельзя изменять.
+Для справки используйте `--help`. Режим `--dry-run` (или `DRY_RUN=1`) только печатает команды и не изменяет систему: вызовы `pacman`, `paru`, `systemctl`, правка `pacman.conf`, запуск внешнего установщика Mandara, `rustup` и `makepkg` заменяются выводом. Скрипт всё равно запросит пароль `sudo`, проверит наличие конфигов и выполнит проверки `pacman -Si`; журнал в этом режиме не пишется. Определение GPU работает, только если `lspci` уже установлен, иначе укажите видеодрайвер явно (`--gpu`). Переменные выбора приложений (см. раздел 10.4) в неинтерактивном dry-run тоже нужно задать.
 
 ```bash
 # Показать справку
@@ -74,6 +88,17 @@ GPU_MODE=skip ./install_mandara.sh
 ```
 
 Журнал установки сохраняется в файл `~/arch-install-<дата-время>.log`, если установка дошла до этапа настройки журнала. Для выбора нужных заголовков ядра можно передать `KERNEL_HEADERS=linux-lts-headers`.
+
+Переменные окружения и параметры:
+
+| Переменная / параметр      | Назначение                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GPU_MODE` / `--gpu`       | Выбор видеодрайвера (см. выше).                                                                      |
+| `NVIDIA_BRANCH`            | `open` или `legacy580`: переопределяет автоопределение ветки драйвера NVIDIA.                        |
+| `KERNEL_HEADERS`           | Пакет заголовков ядра, например `linux-lts-headers`.                                                 |
+| `DRY_RUN=1` / `--dry-run`  | Только показать команды, ничего не меняя в системе.                                                  |
+| `LOG_FILE`                 | Путь к журналу (по умолчанию `~/arch-install-<дата-время>.log`).                                     |
+| `FILE_MANAGER`, `TERMINAL`, `USER_SHELL`, `BROWSER`, `TEXT_EDITORS` | Выбор приложений (см. раздел 10.4).                                                  |
 
 ## Установка Arch
 
@@ -563,6 +588,29 @@ makepkg -si --noconfirm
 cd .. && rm -rf paru
 ```
 
+#### 10.3.1 Репозиторий ArtCraft
+
+Пакеты `artcraft-launcher`, `photocraft`, `pdfcraft`, `wordcraft`, `deckcraft` и `gridcraft` находятся в отдельном репозитории. Скрипт подключает его до установки приложений. Вручную:
+
+```bash
+sudo pacman-key --init
+curl -fsSL https://getartcraft.com/keys/artcraft.asc -o /tmp/artcraft.asc
+sudo pacman-key --add /tmp/artcraft.asc
+sudo pacman-key --lsign-key 2B76741B414AAD6CD33E631213A005C0B9D7C3ED
+rm -f /tmp/artcraft.asc
+sudo curl -fsSL https://getartcraft.com/arch/artcraft.conf -o /etc/pacman.d/artcraft.conf
+```
+
+В `/etc/pacman.d/artcraft.conf` должен быть собственный заголовок репозитория `[имя]`: иначе строки из файла попадут в чужую секцию `pacman.conf`. Скрипт это проверяет и прерывается, если заголовка нет. Затем один раз добавьте подключение и обновите базы:
+
+```bash
+grep -Fxq 'Include = /etc/pacman.d/artcraft.conf' /etc/pacman.conf || \
+  echo 'Include = /etc/pacman.d/artcraft.conf' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu
+```
+
+`pacman -Syu` здесь обязателен: без него база нового репозитория не скачана, и пакеты `artcraft-*` не находятся. Ключ подписывается локально (`--lsign-key`) строго по указанному отпечатку: если в скачанном файле окажется другой ключ, команда завершится ошибкой, и он останется недоверенным. Отпечаток стоит дополнительно сверить с независимым источником. Перед правкой `/etc/pacman.conf` скрипт делает резервную копию `pacman.conf.backup.<дата-время>`.
+
 ### 10.4 Выбор приложений и утилиты командной строки
 
 При обычном запуске `install_mandara.sh` перед установкой открываются выборы:
@@ -588,6 +636,8 @@ TEXT_EDITORS='vscodium neovim' \
 
 Все пять переменных принимают один или несколько вариантов через пробел. Например: `FILE_MANAGER='nautilus yazi'`, `BROWSER='firefox librewolf'`, `TEXT_EDITORS='helix neovim'`. При неинтерактивном запуске все пять переменных нужно задать явно. Через AUR устанавливаются `brave` как `brave-bin`, `google-chrome` как `google-chrome` и `vscodium` как `vscodium-bin`. `librewolf` и остальные выбранные приложения устанавливаются через `pacman`. Выбор `yazi` устанавливает терминальный файловый менеджер, а не GUI-приложение.
 
+> Переменные `TERMINAL` и `BROWSER` нередко уже заданы в окружении (например, `BROWSER=/usr/bin/firefox`). Скрипт воспринимает их как выбор и остановится с ошибкой «Недопустимое значение», если значение не из списка. Задавайте все пять переменных явно в команде запуска.
+
 Пример с альтернативами:
 
 ```bash
@@ -596,7 +646,7 @@ BROWSER=librewolf TEXT_EDITORS='helix neovim' \
 ./install_mandara.sh
 ```
 
-Конфиги Foot, Fish, mango и Fastfetch из `mandara/` копируется в `${XDG_CONFIG_HOME:-$HOME/.config}/`. Перед заменой существующего файла создаётся резервная копия с суффиксом `.backup.<дата-время>`.
+Конфиги из каталога `mandara/` копируются в `${XDG_CONFIG_HOME:-$HOME/.config}/`: `fastfetch` и `mango` всегда, `foot` только если выбран терминал `foot`, `fish` только если выбрана оболочка `fish`. Наличие нужных файлов проверяется до начала установки. Перед заменой существующего файла создаётся резервная копия с суффиксом `.backup.<дата-время>`.
 
 Остальные утилиты устанавливаются без выбора:
 
@@ -607,8 +657,8 @@ sudo pacman -S --needed 7zip unzip \
   ffmpeg poppler resvg imagemagick \
   github-cli tmux lazygit nwg-look \
   obs-studio telegram-desktop qbittorrent \
-  okular gimp veracrypt handbrake keepassxc celluloid \
-  zerotier-one hardinfo2 \
+  okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
+  zerotier-one hardinfo2 ttf-jetbrains-mono-nerd \
   artcraft-launcher photocraft pdfcraft wordcraft deckcraft gridcraft
 ```
 
@@ -629,7 +679,8 @@ sudo pacman -S --needed rustup rust-analyzer
 rustup default stable
 # Web
 sudo pacman -S --needed nodejs uv npm pnpm typescript \
-  typescript-language-server vscode-langservers-extracted eslint prettier
+  typescript-language-server eslint prettier
+paru -S --needed vscode-langservers-extracted
 # Docker
 sudo pacman -S --needed docker docker-compose
 sudo systemctl enable --now docker
@@ -644,17 +695,25 @@ sudo usermod -aG docker $USER
 
 ```bash
 # AMD
-sudo pacman -S --needed mesa lib32-mesa vulkan-radeon \
-  lib32-vulkan-radeon libva-mesa-driver mesa-vdpau
+sudo pacman -S --needed mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon
 
 # Intel
 sudo pacman -S --needed mesa lib32-mesa vulkan-intel lib32-vulkan-intel \
   intel-media-driver
 
-# NVIDIA
+# NVIDIA: Turing (RTX 20xx, GTX 16xx) и новее
+# (для другого ядра подставьте его заголовки: linux-lts-headers, linux-zen-headers и т.д.)
 sudo pacman -S --needed linux-headers nvidia-open-dkms nvidia-utils \
   lib32-nvidia-utils nvidia-settings libva-nvidia-driver
+
+# NVIDIA: Maxwell/Pascal/Volta (GTX 9xx/10xx): драйвер 590+ их не поддерживает,
+# нужна ветка 580xx из AUR (требуется paru)
+sudo pacman -S --needed linux-headers libva-nvidia-driver
+paru -S --needed nvidia-580xx-dkms nvidia-580xx-utils \
+  lib32-nvidia-580xx-utils nvidia-580xx-settings
 ```
+
+Пакеты `libva-mesa-driver` и `mesa-vdpau` для AMD нужны только в версиях Mesa, где они ещё есть в репозиториях (проверьте `pacman -Si mesa-vdpau`). Для Kepler, Fermi и старше актуальных драйверов в репозиториях нет: ищите `nvidia-470xx-dkms` в AUR.
 
 При ручной настройке NVIDIA добавьте строку ниже в `/etc/modprobe.d/nvidia.conf`. При выборе NVIDIA скрипт создаёт `/etc/modprobe.d/arch-install-nvidia.conf`, если этого файла и `/etc/modprobe.d/nvidia.conf` ещё нет.
 
@@ -695,9 +754,9 @@ sudo virsh net-autostart default
 sudo virsh net-start default || true
 ```
 
-Скрипт и эта ручная команда продолжают работу при ошибке `virsh net-start default`, в том числе если сеть уже запущена.
+Ошибка `virsh net-start default` игнорируется (в том числе если сеть уже запущена), а при ошибке `virsh net-autostart default` скрипт выводит предупреждение и продолжает работу.
 
-Пакеты `virtio-win`, `libguestfs`, `guestfs-tools` и `virt-top` ставятся из AUR (см. ниже).
+Пакеты `virtio-win`, `libguestfs` и `guestfs-tools` ставятся из AUR (см. ниже).
 
 > **Для btrfs:** отключите copy-on-write для образов дисков (на пустом каталоге): `sudo chattr +C /var/lib/libvirt/images`.
 
@@ -708,12 +767,23 @@ sudo virsh net-start default || true
 ```bash
 paru -S --needed \
   vscodium-bin \
-  virtio-win libguestfs guestfs-tools virt-top \
+  virtio-win libguestfs guestfs-tools \
   marktext-bin karing-bin teamspeak uxplay modrinth-app-bin
 sudo pacman -S --needed libayatana-indicator
 ```
 
+Зависимости UxPlay и кодеки. `avahi` и `nss-mdns` нужны для UxPlay, службу `avahi-daemon` скрипт включает сам:
+
+```bash
+sudo pacman -S --needed avahi nss-mdns
+sudo pacman -S --needed ffmpeg libva-utils gst-libav gst-plugins-good \
+  gst-plugins-bad gst-plugins-ugly
+sudo systemctl enable --now avahi-daemon.service
+```
+
 ### 10.9 ZeroTier
+
+Скрипт устанавливает `zerotier-one`, но службу не включает. Включите её вручную:
 
 ```bash
 sudo systemctl enable --now zerotier-one
@@ -943,7 +1013,7 @@ sudo ./cachyos-repo.sh --remove
 - [VeraCrypt](https://github.com/veracrypt/VeraCrypt)
 - [HandBrake](https://github.com/HandBrake/HandBrake)
 - [KeePassXC](https://github.com/keepassxreboot/keepassxc)
-- [Celluloid](https://github.com/celluloid-player/celluloid)
+- [VLC](https://github.com/videolan/vlc)
 - [ZeroTier](https://github.com/zerotier/ZeroTierOne)
 - [HardInfo2](https://github.com/hardinfo2/hardinfo2)
 - [MarkText](https://github.com/marktext/marktext)
