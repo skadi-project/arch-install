@@ -76,6 +76,12 @@ chooser_type=simple
 chooser_cmd=wlr-chooser
 ```
 
+Добавить в автозапуск mango:
+
+```conf
+exec_once=wlr-overlayd
+```
+
 После правки перезагрузить:
 
 ```bash

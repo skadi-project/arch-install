@@ -283,7 +283,7 @@ $PAC firefox foot fish bash neovim \
   fd bat eza ripgrep fzf zoxide yazi jq \
   ffmpeg poppler resvg imagemagick \
   github-cli tmux lazygit obs-studio telegram-desktop qbittorrent \
-  libreoffice-still okular gimp veracrypt handbrake keepassxc celluloid \
+  libreoffice-still okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
   zerotier-one hardinfo2 nwg-look
 
 # ─────────────────────────────────────────────
@@ -347,6 +347,8 @@ paru -S --needed --noconfirm \
 $PAC libayatana-indicator
 # Зависимости для UxPlay
 $PAC avahi nss-mdns
+# Кодеки
+$PAC ffmpeg libva-utils gst-libav gst-plugins-good gst-plugins-bad gst-plugins-ugly
 
 # ─────────────────────────────────────────────
 # 11. Caelestia shell

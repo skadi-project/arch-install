@@ -336,7 +336,7 @@ $PAC "${CORE_PAC_PACKAGES[@]}" \
   fd bat eza ripgrep fzf zoxide yazi jq starship \
   ffmpeg poppler resvg imagemagick \
   github-cli tmux lazygit obs-studio telegram-desktop qbittorrent \
-  libreoffice-still okular gimp veracrypt handbrake keepassxc celluloid \
+  libreoffice-still okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
   zerotier-one hardinfo2 nwg-look \
   ttf-jetbrains-mono-nerd
 
@@ -451,6 +451,9 @@ paru -S --needed --noconfirm \
 $PAC libayatana-indicator
 # Зависимости для UxPlay
 $PAC avahi nss-mdns
+# Кодеки
+$PAC ffmpeg libva-utils gst-libav gst-plugins-good gst-plugins-bad gst-plugins-ugly
+
 # Службы
 run sudo systemctl enable --now avahi-daemon.service
 run sudo systemctl enable --now systemd-timesyncd
