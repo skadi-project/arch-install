@@ -153,7 +153,7 @@ scan on
 
 Подождите несколько секунд, пока в выводе не появятся MAC-адреса и имена окружающих устройств. Найдите в списке ваше устройство и запомните его MAC-адрес (например, `00:12:34:56:78:90`).
 
-4. **Выполните сопряжение:** 
+4. **Выполните сопряжение:**
 
 Замените `MAC_ADDRESS` на адрес вашего устройства.
 
@@ -176,3 +176,46 @@ connect MAC_ADDRESS
 ```
 
 После успешного подключения вы увидите сообщение `Connection successful`. Теперь можно выйти из `bluetoothctl` командой `quit`.
+
+## 4 Не запускается Caelestia Shell после обновления
+
+Если после обновления системы `sudo pacman -Syu` или `caelestia update` оболочка не запускается, откройте терминал и запустите оболочку, чтобы посмотреть ошибки:
+
+```bash
+caelestia shell
+```
+
+Например, такая ошибка:
+
+```bash
+ERROR: Failed to load configuration
+ERROR: caused by @shell.qml[28:5]: Type ServiceLoader unavailable
+ERROR: caused by @modules/ServiceLoader.qml[-1:-1]: Type Audio unavailable
+ERROR: caused by @services/Audio.qml[10:1]: Невозможно загрузить библиотеку 
+  /usr/lib/qt6/qml/Caelestia/Services/libcaelestia-servicesplugin.so: 
+  libsndio.so.7: невозможно открыть разделяемый объектный файл: 
+  Нет такого файла или каталога
+```
+
+Чтобы ее исправить, необходимо пересобрать `caelestia-shell`:
+
+```bash
+paru -S caelestia-shell --rebuild
+```
+
+Если в логе запуска были предупреждения о пересборке `Quickshell`, пересоберите его тоже:
+
+```bash
+paru -S quickshell-git --rebuild
+```
+
+После попробуйте снова запустить оболочку. Если ошибка осталась как была в примере (значит пакет все еще использует устаревшую библиотеку), необходимо узнать текущую версию библиотеки и создать ссылку на нее:
+
+```bash
+ldconfig -p | grep libsndio
+
+# Подставить номер из вывода
+sudo ln -s /usr/lib/libsndio.so.9 /usr/lib/libsndio.so.7
+```
+
+Теперь попробуйте запустить оболочку, ошибка должна пропасть и запуститься привычная оболочка.
