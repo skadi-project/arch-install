@@ -867,8 +867,9 @@ cp caelestia/hypr-user.lua "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/"
 
 ```bash
 sudo pacman -S --needed obs-studio telegram-desktop qbittorrent \
-  libreoffice-still okular gimp veracrypt handbrake keepassxc celluloid \
-  zerotier-one hardinfo2
+  okular gimp veracrypt handbrake keepassxc celluloid \
+  zerotier-one hardinfo2 \
+  artcraft-launcher photocraft pdfcraft wordcraft deckcraft gridcraft
 sudo systemctl enable --now zerotier-one
 ```
 
@@ -1122,7 +1123,6 @@ sudo ./cachyos-repo.sh --remove
 - [VeraCrypt](https://github.com/veracrypt/VeraCrypt)
 - [HandBrake](https://github.com/HandBrake/HandBrake)
 - [KeePassXC](https://github.com/keepassxreboot/keepassxc)
-- [Celluloid](https://github.com/celluloid-player/celluloid)
 - [ZeroTier](https://github.com/zerotier/ZeroTierOne)
 - [HardInfo2](https://github.com/hardinfo2/hardinfo2)
 - [MarkText](https://github.com/marktext/marktext)

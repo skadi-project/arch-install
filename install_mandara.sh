@@ -328,6 +328,26 @@ if ! paru --version >/dev/null 2>&1; then
 fi
 
 # ─────────────────────────────────────────────
+# Добавление репозитория ArtCraft
+# ─────────────────────────────────────────────
+ARTCRAFT_KEY=2B76741B414AAD6CD33E631213A005C0B9D7C3ED
+ARTCRAFT_INCLUDE='Include = /etc/pacman.d/artcraft.conf'
+
+run sudo pacman-key --init
+run curl -fsSL https://getartcraft.com/keys/artcraft.asc -o /tmp/artcraft.asc
+run sudo pacman-key --add /tmp/artcraft.asc
+run sudo pacman-key --lsign-key "$ARTCRAFT_KEY"
+run rm -f /tmp/artcraft.asc
+run sudo curl -fsSL https://getartcraft.com/arch/artcraft.conf -o /etc/pacman.d/artcraft.conf
+
+if ! grep -Fxq "$ARTCRAFT_INCLUDE" /etc/pacman.conf; then
+  backup_file /etc/pacman.conf
+  run sudo sh -c "printf '%s\n' '$ARTCRAFT_INCLUDE' >> /etc/pacman.conf"
+fi
+
+run sudo pacman -Syu --noconfirm
+
+# ─────────────────────────────────────────────
 # 4. Приложения и CLI-утилиты
 # ─────────────────────────────────────────────
 $PAC "${CORE_PAC_PACKAGES[@]}" \
@@ -336,10 +356,10 @@ $PAC "${CORE_PAC_PACKAGES[@]}" \
   fd bat eza ripgrep fzf zoxide yazi jq starship \
   ffmpeg poppler resvg imagemagick \
   github-cli tmux lazygit obs-studio telegram-desktop qbittorrent \
-  libreoffice-still okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
+  okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
   zerotier-one hardinfo2 nwg-look \
-  ttf-jetbrains-mono-nerd
-
+  ttf-jetbrains-mono-nerd \
+  artcraft-launcher photocraft pdfcraft wordcraft deckcraft gridcraft
 
 # ─────────────────────────────────────────────
 # Конфиги

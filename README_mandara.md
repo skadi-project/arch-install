@@ -607,8 +607,9 @@ sudo pacman -S --needed 7zip unzip \
   ffmpeg poppler resvg imagemagick \
   github-cli tmux lazygit nwg-look \
   obs-studio telegram-desktop qbittorrent \
-  libreoffice-still okular gimp veracrypt handbrake keepassxc celluloid \
-  zerotier-one hardinfo2
+  okular gimp veracrypt handbrake keepassxc celluloid \
+  zerotier-one hardinfo2 \
+  artcraft-launcher photocraft pdfcraft wordcraft deckcraft gridcraft
 ```
 
 Скрипт не меняет login shell автоматически. Для ручной смены оболочки:
