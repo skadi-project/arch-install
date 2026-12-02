@@ -33,11 +33,15 @@ sudo reboot
 Что нужно знать перед запуском:
 
 - Пакеты ставятся с `--noconfirm`, а AUR-пакеты и Caelestia shell могут устанавливаться долго.
-- Репозиторий `multilib` скрипт включает сам.
-- Скрипт автоматически устанавливает и настраивает greetd/ReGreet, а также включает `greetd.service` без немедленного переключения текущей сессии.
+- Репозиторий `multilib` скрипт включает сам, предварительно сделав резервную копию `/etc/pacman.conf`.
+- Скрипт автоматически устанавливает и настраивает greetd/ReGreet, а также включает `greetd.service` (без `--now`, текущая сессия не прерывается), если его не занимает другой менеджер входа.
 - Если нужен фон экрана входа, заранее положите картинку в `/usr/share/backgrounds/greeter.jpg`. Скрипт добавит её в конфигурацию ReGreet.
-- При повторном запуске скрипт заново создаёт `/etc/greetd/config.toml` и `/etc/greetd/regreet.toml`, поэтому пользовательские изменения в этих файлах нужно сохранить отдельно.
-- Если уже включён другой менеджер входа (sddm, gdm, ly), сначала отключите его: `sudo systemctl disable sddm`.
+- При повторном запуске скрипт заново создаёт `/etc/greetd/config.toml` и `/etc/greetd/regreet.toml`. Перед перезаписью делаются резервные копии `*.backup.<дата-время>`, но свои изменения в этих файлах лучше хранить отдельно.
+- Если уже включён другой менеджер входа (sddm, gdm, ly), скрипт его не трогает: greetd будет установлен, но не включён, а в конце появится предупреждение с командой переключения. Чтобы скрипт сам заменил менеджер входа на greetd, запустите его с `REPLACE_DM=1` (используется `systemctl enable --force greetd.service`).
+- Сбой отдельного AUR-пакета не прерывает установку: скрипт повторяет попытку по одному пакету и в конце выводит список не установившихся. Имена можно проверить командой `paru -Si <пакет>`.
+- Перед установкой приложений скрипт подключает репозиторий ArtCraft и выполняет `pacman -Syu` (см. раздел 10.4.1).
+- `caelestia install` запускается, только если установился `caelestia-cli`. При ошибке скрипт выводит предупреждение и продолжает работу, а команду можно повторить вручную.
+- Во время работы скрипт в фоне продлевает `sudo`-тикет, чтобы долгие AUR-сборки (`quickshell-git` и другие) не останавливались на запросе пароля.
 
 Обновить репозиторий позже: `git pull`.
 
@@ -64,11 +68,21 @@ GPU_MODE=skip ./install_caelestia.sh
 
 Для запуска без терминала задайте производителя явно, используйте `skip` или `all`, если обнаруживается хотя бы один поддерживаемый GPU. Если `auto` потребует меню, установщик завершится с ошибкой.
 
-Для NVIDIA скрипт выбирает `nvidia-open-dkms` или `nvidia-dkms` по тексту `lspci`. Совместимость модели и наличие пакета нужно проверить. Заголовки выбираются по `uname -r` с возможностью переопределения через `KERNEL_HEADERS`. Проверьте поддержку модели открытыми модулями NVIDIA. Для неподдерживаемой карты выберите `skip` и настройте подходящий драйвер вручную. Для другого ядра нужны соответствующие заголовки.
+Для NVIDIA ветка драйвера определяется по кодовому имени чипа в выводе `lspci`. Начиная с драйвера 590 Arch больше не поддерживает Pascal и старше, а пакеты `nvidia` и `nvidia-dkms` заменены на `nvidia-open` и `nvidia-open-dkms`:
+
+| Поколение GPU                                          | Что делает скрипт                                                                                                                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Turing (RTX 20xx, GTX 16xx) и новее                    | Ставит `nvidia-open-dkms`, `nvidia-utils`, `lib32-nvidia-utils`, `nvidia-settings`, `libva-nvidia-driver`.                                                                     |
+| Maxwell, Pascal, Volta (GTX 9xx/10xx, Titan V и др.)   | Ставит из AUR `nvidia-580xx-dkms`, `nvidia-580xx-utils`, `lib32-nvidia-580xx-utils`, `nvidia-580xx-settings` (после установки `paru`) и `libva-nvidia-driver` из репозитория. |
+| Kepler, Fermi и старше                                 | Драйвер не ставится, выводится предупреждение (нужен `nvidia-470xx-dkms` из AUR).                                                                                              |
+
+Определение по тексту `lspci` эвристическое. Если оно ошиблось, задайте ветку вручную: `NVIDIA_BRANCH=open` или `NVIDIA_BRANCH=legacy580`. Заголовки ядра берутся из `/usr/lib/modules/$(uname -r)/pkgbase`, поэтому подходят `linux`, `linux-lts`, `linux-zen`, `linux-hardened`, `linux-cachyos` и другие; при необходимости их можно переопределить через `KERNEL_HEADERS`. Для сборки DKMS нужны заголовки именно запущенного ядра.
+
+Для AMD пакеты `libva-mesa-driver` и `mesa-vdpau` скрипт добавляет только если они есть в репозиториях: в новых версиях Mesa VDPAU убран, а VA-API-драйвер входит в `mesa`.
 
 После перезагрузки выполните `vulkaninfo --summary` в графической сессии. Для NVIDIA дополнительно выполните `nvidia-smi`.
 
-Для справки используйте `--help`. Режим `--dry-run` не является полностью безопасным предпросмотром: он не выполняет часть вызовов `pacman` и `systemctl`, но всё ещё может запросить `sudo`, изменить `multilib`, запускать `rustup`, `makepkg`, `paru` и `caelestia install`. Не используйте его на системе, которую нельзя изменять.
+Для справки используйте `--help`. Режим `--dry-run` (или `DRY_RUN=1`) только печатает команды и не изменяет систему: вызовы `pacman`, `paru`, `systemctl`, правка `pacman.conf` и конфигов greetd, запуск `rustup`, `makepkg` и `caelestia install` заменяются выводом. Скрипт всё равно запросит пароль `sudo` и выполнит проверки `pacman -Si`; журнал в этом режиме не пишется. Определение GPU работает, только если `lspci` уже установлен, иначе укажите видеодрайвер явно (`--gpu`).
 
 ```bash
 # Показать справку
@@ -76,6 +90,17 @@ GPU_MODE=skip ./install_caelestia.sh
 ```
 
 Журнал установки сохраняется в файл `~/arch-install-<дата-время>.log`, если установка дошла до этапа настройки журнала. Для выбора нужных заголовков ядра можно передать `KERNEL_HEADERS=linux-lts-headers`.
+
+Переменные окружения и параметры:
+
+| Переменная / параметр      | Назначение                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `GPU_MODE` / `--gpu`       | Выбор видеодрайвера (см. выше).                                                                      |
+| `NVIDIA_BRANCH`            | `open` или `legacy580`: переопределяет автоопределение ветки драйвера NVIDIA.                        |
+| `KERNEL_HEADERS`           | Пакет заголовков ядра, например `linux-lts-headers`.                                                 |
+| `DRY_RUN=1` / `--dry-run`  | Только показать команды, ничего не меняя в системе.                                                  |
+| `LOG_FILE`                 | Путь к журналу (по умолчанию `~/arch-install-<дата-время>.log`).                                     |
+| `REPLACE_DM=1`             | Заменить уже включённый менеджер входа (sddm, gdm, ly) на greetd.                                    |
 
 ## Установка Arch
 
@@ -561,11 +586,13 @@ path = "/usr/share/backgrounds/greeter.jpg"
 fit = "Cover"
 ```
 
-Если уже включён другой менеджер входа (sddm, gdm, ly), сначала отключите его: `sudo systemctl disable sddm`.
+Если уже включён другой менеджер входа (sddm, gdm, ly), `systemctl enable greetd.service` завершится ошибкой. Посмотреть, что включено сейчас: `readlink /etc/systemd/system/display-manager.service`. Затем либо отключите старый менеджер (`sudo systemctl disable sddm`), либо включайте greetd с `--force`: он заменит ссылку `display-manager.service`. Скрипт делает второе только при `REPLACE_DM=1`, иначе пропускает включение greetd.
 
 ```bash
 sudo systemd-tmpfiles --create
 sudo systemctl enable greetd.service  # без --now, чтобы не убить текущую сессию
+# если уже включён другой менеджер входа:
+# sudo systemctl enable --force greetd.service
 ```
 
 Темы для ReGreet: [gnome-look.org](https://www.gnome-look.org), [Colloid](https://github.com/vinceliuice/Colloid-gtk-theme), [Orchis](https://github.com/vinceliuice/Orchis-theme), [Tokyo Night](https://github.com/Fausto-Korpsvart/Tokyonight-GTK-Theme), [Gruvbox](https://github.com/Fausto-Korpsvart/Gruvbox-GTK-Theme), [Rosé Pine](https://github.com/Fausto-Korpsvart/Rose-Pine-GTK-Theme). Устанавливать их нужно системно:
@@ -576,6 +603,29 @@ sudo ./install.sh --dest /usr/share/themes --tweaks black
 ```
 
 После установки впишите имя темы в секцию `[GTK]` файла `/etc/greetd/regreet.toml`.
+
+#### 10.4.1 Репозиторий ArtCraft
+
+Пакеты `artcraft-launcher`, `photocraft`, `pdfcraft`, `wordcraft`, `deckcraft` и `gridcraft` находятся в отдельном репозитории. Скрипт подключает его до установки приложений. Вручную:
+
+```bash
+sudo pacman-key --init
+curl -fsSL https://getartcraft.com/keys/artcraft.asc -o /tmp/artcraft.asc
+sudo pacman-key --add /tmp/artcraft.asc
+sudo pacman-key --lsign-key 2B76741B414AAD6CD33E631213A005C0B9D7C3ED
+rm -f /tmp/artcraft.asc
+sudo curl -fsSL https://getartcraft.com/arch/artcraft.conf -o /etc/pacman.d/artcraft.conf
+```
+
+В `/etc/pacman.d/artcraft.conf` должен быть собственный заголовок репозитория `[имя]`: иначе строки из файла попадут в чужую секцию `pacman.conf`. Скрипт это проверяет и прерывается, если заголовка нет. Затем один раз добавьте подключение и обновите базы:
+
+```bash
+grep -Fxq 'Include = /etc/pacman.d/artcraft.conf' /etc/pacman.conf || \
+  echo 'Include = /etc/pacman.d/artcraft.conf' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu
+```
+
+`pacman -Syu` здесь обязателен: без него база нового репозитория не скачана, и пакеты `artcraft-*` не находятся. Ключ подписывается локально (`--lsign-key`) строго по указанному отпечатку: если в скачанном файле окажется другой ключ, команда завершится ошибкой, и он останется недоверенным. Отпечаток стоит дополнительно сверить с независимым источником. Перед правкой `/etc/pacman.conf` скрипт делает резервную копию `pacman.conf.backup.<дата-время>`.
 
 ### 10.5 Приложения и утилиты командной строки
 
@@ -602,7 +652,8 @@ sudo pacman -S --needed rustup rust-analyzer
 rustup default stable
 # Web
 sudo pacman -S --needed nodejs uv npm pnpm typescript \
-  typescript-language-server vscode-langservers-extracted eslint prettier
+  typescript-language-server eslint prettier
+paru -S --needed vscode-langservers-extracted
 # Общее
 sudo pacman -S --needed github-cli tmux lazygit
 # SQL
@@ -624,19 +675,27 @@ VSCodium ставится из AUR (см. раздел AUR).
 
 ```bash
 # AMD
-sudo pacman -S --needed mesa lib32-mesa vulkan-radeon \
-  lib32-vulkan-radeon libva-mesa-driver mesa-vdpau
+sudo pacman -S --needed mesa lib32-mesa vulkan-radeon lib32-vulkan-radeon
 
 # Intel
 sudo pacman -S --needed mesa lib32-mesa vulkan-intel lib32-vulkan-intel \
   intel-media-driver
 
-# NVIDIA
+# NVIDIA: Turing (RTX 20xx, GTX 16xx) и новее
+# (для другого ядра подставьте его заголовки: linux-lts-headers, linux-zen-headers и т.д.)
 sudo pacman -S --needed linux-headers nvidia-open-dkms nvidia-utils \
   lib32-nvidia-utils nvidia-settings libva-nvidia-driver
+
+# NVIDIA: Maxwell/Pascal/Volta (GTX 9xx/10xx): драйвер 590+ их не поддерживает,
+# нужна ветка 580xx из AUR (требуется paru)
+sudo pacman -S --needed linux-headers libva-nvidia-driver
+paru -S --needed nvidia-580xx-dkms nvidia-580xx-utils \
+  lib32-nvidia-580xx-utils nvidia-580xx-settings
 ```
 
-Для Nvidia создать или отредактировать файл `/etc/modprobe.d/nvidia.conf`:
+Пакеты `libva-mesa-driver` и `mesa-vdpau` для AMD нужны только в версиях Mesa, где они ещё есть в репозиториях (проверьте `pacman -Si mesa-vdpau`). Для Kepler, Fermi и старше актуальных драйверов в репозиториях нет: ищите `nvidia-470xx-dkms` в AUR.
+
+Для Nvidia создать или отредактировать файл `/etc/modprobe.d/nvidia.conf` (при выборе NVIDIA скрипт сам создаёт `/etc/modprobe.d/arch-install-nvidia.conf`, если этого файла и `nvidia.conf` ещё нет):
 
 ```bash
 options nvidia_drm modeset=1
@@ -675,7 +734,9 @@ sudo virsh net-autostart default
 sudo virsh net-start default || true
 ```
 
-Пакеты `virtio-win`, `libguestfs`, `guestfs-tools` и `virt-top` ставятся из AUR (см. ниже).
+Пакеты `virtio-win`, `libguestfs` и `guestfs-tools` ставятся из AUR (см. ниже).
+
+Ошибка `virsh net-start default` игнорируется (в том числе если сеть уже запущена), а при ошибке `virsh net-autostart default` скрипт выводит предупреждение и продолжает работу.
 
 > **Для btrfs:** отключите copy-on-write для образов дисков (на пустом каталоге): `sudo chattr +C /var/lib/libvirt/images`.
 
@@ -687,13 +748,15 @@ sudo virsh net-start default || true
 paru -S --needed quickshell-git gpu-screen-recorder libcava \
   vscodium-bin \
   ttf-material-symbols-variable-git ttf-rubik-vf qt6-m3shapes-git \
-  virtio-win libguestfs guestfs-tools virt-top \
+  virtio-win libguestfs guestfs-tools \
   caelestia-cli
 ```
 
+> `quickshell-git` конфликтует с пакетом `quickshell` из `extra`. Если `quickshell` уже установлен, удалите его заранее (`sudo pacman -Rns quickshell`): при `--noconfirm` замена не подтверждается, и установка `quickshell-git` не пройдёт. `caelestia-shell` из AUR зависит именно от `quickshell-git`.
+
 ### 10.10 Caelestia shell
 
-Для ручной установки оболочку можно собрать из исходников (нужны `cmake`, `ninja` и `gcc` из раздела «Пакеты для разработки») и разместить в конфиге Quickshell. Скрипт `install_caelestia.sh` устанавливает `caelestia-cli`, а затем запускает `caelestia install`, поэтому приведённые команды CMake при автоматической установке выполнять не нужно.
+Для ручной установки оболочку можно собрать из исходников (нужны `cmake`, `ninja` и `gcc` из раздела «Пакеты для разработки») и разместить в конфиге Quickshell. Скрипт `install_caelestia.sh` устанавливает `caelestia-cli`, а затем запускает `caelestia install`, поэтому приведённые команды CMake при автоматической установке выполнять не нужно. Если `caelestia-cli` не установился, скрипт предупреждает и пропускает этот шаг; ошибка самой команды `caelestia install` тоже не прерывает установку, её можно повторить вручную.
 
 ```bash
 QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
@@ -867,17 +930,28 @@ cp caelestia/hypr-user.lua "${XDG_CONFIG_HOME:-$HOME/.config}/caelestia/"
 
 ```bash
 sudo pacman -S --needed obs-studio telegram-desktop qbittorrent \
-  okular gimp veracrypt handbrake keepassxc celluloid \
+  okular gimp veracrypt handbrake keepassxc vlc vlc-plugins-all \
   zerotier-one hardinfo2 \
   artcraft-launcher photocraft pdfcraft wordcraft deckcraft gridcraft
 sudo systemctl enable --now zerotier-one
 ```
+
+Службу `zerotier-one` скрипт не включает: эту команду выполняют вручную.
 
 Пакеты AUR:
 
 ```bash
 sudo pacman -S --needed libayatana-indicator
 paru -S --needed marktext-bin karing-bin teamspeak uxplay modrinth-app-bin
+```
+
+Зависимости UxPlay и кодеки. `avahi` и `nss-mdns` нужны для UxPlay, службу `avahi-daemon` скрипт включает сам:
+
+```bash
+sudo pacman -S --needed avahi nss-mdns
+sudo pacman -S --needed ffmpeg libva-utils gst-libav gst-plugins-good \
+  gst-plugins-bad gst-plugins-ugly
+sudo systemctl enable --now avahi-daemon.service
 ```
 
 ### 10.12 Перезагрузка
@@ -1123,6 +1197,7 @@ sudo ./cachyos-repo.sh --remove
 - [VeraCrypt](https://github.com/veracrypt/VeraCrypt)
 - [HandBrake](https://github.com/HandBrake/HandBrake)
 - [KeePassXC](https://github.com/keepassxreboot/keepassxc)
+- [VLC](https://github.com/videolan/vlc)
 - [ZeroTier](https://github.com/zerotier/ZeroTierOne)
 - [HardInfo2](https://github.com/hardinfo2/hardinfo2)
 - [MarkText](https://github.com/marktext/marktext)
