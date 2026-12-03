@@ -6,7 +6,7 @@
 
 - установка Arch рядом с Windows в трёх режимах: BIOS (MBR), UEFI, UEFI + Secure Boot;
 - подготовка Windows (BitLocker, быстрый запуск, свободное место);
-- загрузчики: GRUB и systemd-boot (+ `sbctl` для Secure Boot);
+- загрузчики: GRUB и systemd-boot (+ `sbctl` для Secure Boot); другие загрузчики (rEFInd, Limine, UKI/EFISTUB, Syslinux) — в отдельном руководстве [BOOTLOADERS.md](BOOTLOADERS.md);
 - синхронизация времени между Windows и Linux, чтобы часы не «слетали»;
 - выбор системы при загрузке, порядок загрузки, типичные неполадки.
 
@@ -531,6 +531,23 @@ Windows появится в меню автоматически (запись `a
 
 Для сценария с Secure Boot Secure Boot пока остаётся выключенным (Setup Mode), ключи добавляются после первой загрузки (раздел 9).
 
+### 7.4 Другие загрузчики
+
+Выше разобраны GRUB (7.1 и 7.2) и systemd-boot (7.3). Установочный скрипт оболочки от загрузчика не зависит, поэтому при желании можно выбрать другой вариант. Его сравнение, установка и настройка Secure Boot описаны в отдельном руководстве **[BOOTLOADERS.md](BOOTLOADERS.md)**:
+
+| Загрузчик             | Когда подходит в dual-boot                                                                                                   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| rEFInd                | Графическое меню, Windows и другие системы находятся автоматически, установка проще всего                                    |
+| Limine                | Минимализм, BIOS и UEFI; запись для Windows добавляется в `limine.conf` вручную                                              |
+| UKI / EFISTUB         | Максимум защиты с Secure Boot; меню нет, Windows выбирается через boot-меню прошивки (`F12`) или `efibootmgr -n`              |
+| Syslinux / extlinux   | Только старый BIOS; перезаписывает MBR, поэтому GRUB и другие загрузчики в MBR перестанут запускаться                        |
+
+На что обратить внимание:
+
+- ESP общий с Windows (обычно 100–260 МБ) в [BOOTLOADERS.md](BOOTLOADERS.md) монтируется в `/efi`, а ядра хранятся на корневой ФС (для GRUB) или в отдельном разделе XBOOTLDR (для загрузчиков, читающих только FAT). Это соответствует сценариям B и C из этой инструкции; подставьте свои точки монтирования.
+- Ключи Secure Boot выполняются так же, как в разделе 9: `sbctl enroll-keys -m` сохраняет ключи Microsoft, без которых Windows не запустится. Какие файлы подписывать, зависит от загрузчика: список есть в [BOOTLOADERS.md](BOOTLOADERS.md).
+- Если вы выбрали другой загрузчик, пункты разделов 11 и 12 про GRUB и systemd-boot применяйте по аналогии: порядок загрузки правится через `efibootmgr -o`, однократная загрузка в другую ОС — через `efibootmgr -n`.
+
 ## 8 Завершение установки и первая загрузка
 
 Выйдите из chroot, отмонтируйте разделы и перезагрузитесь (извлеките установочный носитель):
@@ -697,10 +714,15 @@ chmod +x install_caelestia.sh
 
 Запускайте скрипт от обычного пользователя, не от root (`sudo` он вызовет сам). Выбор видеодрайвера задаётся переменной `GPU_MODE` (`auto`, `ask`, `amd`, `intel`, `nvidia`, `all`, `skip`), например `GPU_MODE=ask ./install_caelestia.sh`. После завершения перезагрузитесь: применятся группы `docker`/`libvirt`/`kvm`, настройки видеодрайвера и появится экран входа ReGreet. Подробности о скрипте и ручной установке всех компонентов смотрите в основном README.
 
+Игровую мышь (DPI, частота опроса, отключение ускорения курсора, кнопки, подсветка) настраивайте по руководству [MOUSE.md](MOUSE.md): там есть раздел для Hyprland и описание других композиторов.
+
 ## Документация
 
 - [Arch Wiki: Dual boot with Windows](https://wiki.archlinux.org/title/Dual_boot_with_Windows)
 - [Arch Wiki: systemd-boot](https://wiki.archlinux.org/title/Systemd-boot)
+- [Arch Wiki: rEFInd](https://wiki.archlinux.org/title/REFInd)
+- [Arch Wiki: Limine](https://wiki.archlinux.org/title/Limine)
+- [Arch Wiki: Unified kernel image](https://wiki.archlinux.org/title/Unified_kernel_image)
 - [Arch Wiki: EFI system partition](https://wiki.archlinux.org/title/EFI_system_partition)
 - [Arch Wiki: GRUB, поиск других ОС](https://wiki.archlinux.org/title/GRUB#Detecting_other_operating_systems)
 - [Arch Wiki: Secure Boot](https://wiki.archlinux.org/title/Unified_Extensible_Firmware_Interface/Secure_Boot)

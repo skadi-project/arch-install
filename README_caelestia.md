@@ -429,6 +429,18 @@ options root=UUID=<UUID> rootflags=subvol=@ rw
 
 > GRUB с Secure Boot здесь не рассматривается: ему нужен shim или отдельная сборка с подписью, что заметно сложнее.
 
+#### 7.4 Другие загрузчики
+
+Установочный скрипт и сама оболочка от загрузчика не зависят, поэтому GRUB (7.1 и 7.2) и systemd-boot (7.3) — лишь основные варианты, которые разобраны в этой инструкции. Если они не подходят, посмотрите руководство **[BOOTLOADERS.md](BOOTLOADERS.md)**. В нём есть:
+
+- сравнительная таблица загрузчиков (BIOS/UEFI, файловые системы, Secure Boot, UKI, сложность);
+- установка rEFInd (графическое меню), Limine, EFISTUB/UKI без загрузчика (подписанный UKI — самая короткая цепочка доверия для Secure Boot) и Syslinux/extlinux (только старый BIOS);
+- что делать, если на диске уже стоят другие загрузчики;
+- блок Secure Boot на `sbctl` для каждого загрузчика;
+- рекомендации «что выбрать».
+
+Учтите два отличия. В этой инструкции ESP монтируется в `/boot`, а в [BOOTLOADERS.md](BOOTLOADERS.md) для общего ESP с Windows используется `/efi`: подставляйте свою точку монтирования. Раздел 11.3 (смена ядра) описывает только GRUB и systemd-boot: для остальных загрузчиков запись о новом ядре добавляется по тому же принципу, как в [BOOTLOADERS.md](BOOTLOADERS.md).
+
 ### 8 Завершение установки
 
 Выйдите из chroot, отмонтируйте разделы и перезагрузитесь (извлеките установочный носитель):
@@ -954,6 +966,39 @@ sudo pacman -S --needed ffmpeg libva-utils gst-libav gst-plugins-good \
 sudo systemctl enable --now avahi-daemon.service
 ```
 
+#### 10.11.1 Настройка мыши (опционально)
+
+Подробное руководство по игровой мыши (DPI, частота опроса, кнопки, подсветка, udev, игры под Proton) собрано в отдельном файле: **[MOUSE.md](MOUSE.md)**. Для Caelestia + Hyprland важно следующее.
+
+1. **DPI, частота опроса и подсветка** хранятся в памяти самой мыши. Универсальный способ — Piper и `ratbagd`:
+
+   ```bash
+   sudo pacman -S --needed piper
+   sudo systemctl enable --now ratbagd
+   ```
+
+   Для Logitech, Razer, SteelSeries и Corsair есть свои утилиты (Solaar, OpenRazer, rivalcfg, ckb-next), они перечислены в [MOUSE.md](MOUSE.md).
+
+2. **Программное ускорение курсора** для игр лучше отключить: профиль `flat` вместо `adaptive`. В Caelestia пользовательская конфигурация Hyprland хранится в `~/.config/caelestia/hypr-user.lua`, а не в файлах `~/.config/hypr/` (см. «Локальные конфиги Hyprland» выше). Параметры мыши добавляются в тот же блок `input` рядом с раскладкой клавиатуры:
+
+   ```lua
+   hl.config({
+       input = {
+           kb_layout = "us,ru",
+           kb_options = "grp:alt_shift_toggle",
+           -- мышь
+           accel_profile = "flat",
+           sensitivity = 0,
+       },
+   })
+   ```
+
+   Не создавайте второй блок `input` — дополните существующий. После правки перезапустите сессию Hyprland или выполните `hyprctl reload`.
+
+3. **Отдельная мышь.** Имя устройства смотрите в `hyprctl devices`. Настройки для конкретного устройства задаются отдельным вызовом в `hypr-user.lua`; точный вид зависит от версии Hyprland, поэтому сверьтесь с её документацией (раздел про Lua-конфигурацию и `device`). Примеры в [MOUSE.md](MOUSE.md) приведены в классическом синтаксисе hyprlang: параметры (`accel_profile`, `sensitivity`) те же, меняется только оформление.
+
+4. Проверить, что профиль применился, можно командой `sudo libinput list-devices` (строки `Accel profiles` и `Accel speed`). Остальное — права доступа, переназначение кнопок, Raw Input в играх, Gamescope — смотрите в [MOUSE.md](MOUSE.md).
+
 ### 10.12 Перезагрузка
 
 Перезагрузитесь: применятся группы `docker`/`libvirt`/`kvm` и настройки видеодрайвера. Экран входа ReGreet будет доступен после включения `greetd.service`.
@@ -1069,6 +1114,8 @@ options root=UUID=<UUID> rw
 
 Для **btrfs** добавьте в `options` подтом: `rootflags=subvol=@`. Параметр `default` в `loader.conf` пока оставьте на `arch.conf`, а новое ядро выбирайте в меню загрузчика. Проверка: `bootctl list`.
 
+Для других загрузчиков (rEFInd, Limine, UKI) запись о ядре `linux-cachyos` создаётся по образцу из [BOOTLOADERS.md](BOOTLOADERS.md): подставьте `vmlinuz-linux-cachyos` и `initramfs-linux-cachyos.img` вместо стандартных файлов.
+
 **Secure Boot (sbctl):** подпишите новое ядро, иначе оно не загрузится:
 
 ```bash
@@ -1114,6 +1161,8 @@ sudo ./cachyos-repo.sh --remove
 
 - [paru](https://github.com/Morganamilo/paru) — AUR-хелпер
 - [sbctl](https://github.com/Foxboron/sbctl) — ключи и подпись для Secure Boot
+- [rEFInd](https://www.rodsbooks.com/refind/) — графический менеджер загрузки (см. [BOOTLOADERS.md](BOOTLOADERS.md))
+- [Limine](https://github.com/limine-bootloader/limine) — лёгкий загрузчик BIOS и UEFI (см. [BOOTLOADERS.md](BOOTLOADERS.md))
 
 ### Hyprland и оболочка
 
@@ -1205,3 +1254,13 @@ sudo ./cachyos-repo.sh --remove
 - [UxPlay](https://github.com/FDH2/UxPlay)
 - [Modrinth App](https://github.com/modrinth/code)
 - [TeamSpeak (AUR)](https://aur.archlinux.org/packages/teamspeak)
+
+### Мышь
+
+- [libratbag](https://github.com/libratbag/libratbag) — библиотека и демон `ratbagd` для настройки игровых мышей
+- [Piper](https://github.com/libratbag/piper) — графический интерфейс для libratbag
+- [Solaar](https://github.com/pwr-Solaar/Solaar) — устройства Logitech
+- [OpenRazer](https://github.com/openrazer/openrazer) — устройства Razer
+- [ckb-next](https://github.com/ckb-next/ckb-next) — устройства Corsair
+- [rivalcfg](https://github.com/flozz/rivalcfg) — устройства SteelSeries
+- [input-remapper](https://github.com/sezanzeb/input-remapper) — переназначение кнопок и макросы
