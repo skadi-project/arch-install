@@ -3,8 +3,9 @@
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
     "logo": {
+      "source": "arch_small",
       "padding": {
-        "top": 2
+        "top": 4
       }
     },
     "display": {
@@ -69,12 +70,12 @@
       {
         "type": "memory",
         "key": "{#90}│ {#91}Memory      {#90}│",
-        "format": "{#90}│ {used} / {total} ({percentage})"
+        "format": "{#90}│ {used} / {total} ({percentage}{#90})"
       },
       {
         "type": "disk",
         "key": "{#90}│ {#91}Disk        {#90}│",
-        "format": "{#90}│ {size-used} / {size-total} ({size-percentage})"
+        "format": "{#90}│ {size-used} / {size-total} ({size-percentage}{#90})"
       },
       {
         "type": "poweradapter",

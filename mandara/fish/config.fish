@@ -5,9 +5,9 @@ if status is-interactive
 
     command -v eza &> /dev/null && alias ls='eza --icons --group-directories-first -1'
 
+    # git
     abbr gd 'git diff'
     abbr ga 'git add .'
-    abbr gau 'git add -u'
     abbr gc 'git commit -am'
     abbr gl 'git log'
     abbr gs 'git status'
@@ -21,11 +21,26 @@ if status is-interactive
     abbr gbd 'git branch -d'
     abbr gco 'git checkout'
     abbr gsh 'git show'
+    abbr gau 'git add -u'
+    abbr glo 'git log --oneline'
+    abbr gi 'git init'
 
     abbr l 'ls'
     abbr ll 'ls -l'
     abbr la 'ls -a'
     abbr lla 'ls -la'
+
+    # cargo
+    abbr ci 'cargo init'
+    abbr ca 'cargo add'    
+    abbr cb 'cargo build'
+    abbr cbr 'cargo build --release'    
+    abbr cr 'cargo run'
+    abbr crr 'cargo run --release'
+    abbr cc 'cargo clean'
+    abbr cn 'cargo new'
+    abbr cch 'cargo check'
+    abbr ct 'cargo test'    
 
     set -g fish_greeting
 
